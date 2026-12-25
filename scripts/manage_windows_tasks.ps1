@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Windows 本地零黑框定时任务一键开关与管理脚本（普通用户权限，无需管理员提权）。
 .DESCRIPTION
