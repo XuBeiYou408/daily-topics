@@ -1,0 +1,75 @@
+name: AI Breakout Radar (爆品雷达)
+
+on:
+  schedule:
+    # 北京时间 08:20 (UTC 00:20) 与 18:20 (UTC 10:20) 每日静默巡检 2 次
+    # 未达爆品阈值时自动静默零打扰（不写表、不发群）；仅工作日巡检可将末尾 `*` 改为 `1-5`
+    - cron: "20 0 * * *"
+    - cron: "20 10 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式（preview 仅预览 / bitable 写入飞书多维表格+附件 / push 推飞书群卡片）"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - bitable
+          - push
+
+permissions:
+  contents: write
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12 (zero external runtime dependencies)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run breakout radar
+        env:
+          PYTHONPATH: src
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_BITABLE_APP_TOKEN: ${{ secrets.FEISHU_BITABLE_APP_TOKEN }}
+          FEISHU_BITABLE_TABLE_ID: ${{ secrets.FEISHU_BITABLE_TABLE_ID }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+          ENABLE_FEISHU_PUSH: ${{ vars.ENABLE_FEISHU_PUSH }}
+        run: |
+          RUN_MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$RUN_MODE" ]; then
+            if [ "${ENABLE_FEISHU_PUSH}" = "true" ] && [ -n "${FEISHU_APP_ID}" ] && [ -n "${FEISHU_BITABLE_TABLE_ID}" ]; then
+              RUN_MODE="bitable"
+            elif [ "${ENABLE_FEISHU_PUSH}" = "true" ] && [ -n "${FEISHU_WEBHOOK_URL}" ]; then
+              RUN_MODE="push"
+            else
+              RUN_MODE="preview"
+            fi
+          fi
+          echo "Running radar in mode=${RUN_MODE}"
+          python -m daily_topics radar --mode "${RUN_MODE}"
+
+      - name: Upload preview artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: radar-preview-${{ github.run_id }}
+          path: output/
+          retention-days: 14
+
+      - name: Commit updated dedup history
+        run: |
+          if [ -n "$(git status --porcelain data/history.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/history.json
+            git commit -m "chore(history): record radar breakout alerts"
+            git push
+          fi

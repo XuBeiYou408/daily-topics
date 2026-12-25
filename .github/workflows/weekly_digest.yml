@@ -1,0 +1,73 @@
+name: AI Weekly Topic Digest (每周选题复盘)
+
+on:
+  schedule:
+    # 北京时间每周一 10:15 (UTC 02:15)，紧跟 AIHOT 10:00 官方周报发布后
+    - cron: "15 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式（preview 仅预览 / bitable 写入飞书多维表格+附件 / push 推飞书群卡片）"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - bitable
+          - push
+
+permissions:
+  contents: write
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12 (zero external runtime dependencies)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run weekly digest
+        env:
+          PYTHONPATH: src
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_BITABLE_APP_TOKEN: ${{ secrets.FEISHU_BITABLE_APP_TOKEN }}
+          FEISHU_BITABLE_TABLE_ID: ${{ secrets.FEISHU_BITABLE_TABLE_ID }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+          ENABLE_FEISHU_PUSH: ${{ vars.ENABLE_FEISHU_PUSH }}
+        run: |
+          RUN_MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$RUN_MODE" ]; then
+            if [ "${ENABLE_FEISHU_PUSH}" = "true" ] && [ -n "${FEISHU_APP_ID}" ] && [ -n "${FEISHU_BITABLE_TABLE_ID}" ]; then
+              RUN_MODE="bitable"
+            elif [ "${ENABLE_FEISHU_PUSH}" = "true" ] && [ -n "${FEISHU_WEBHOOK_URL}" ]; then
+              RUN_MODE="push"
+            else
+              RUN_MODE="preview"
+            fi
+          fi
+          echo "Running weekly digest in mode=${RUN_MODE}"
+          python -m daily_topics weekly --mode "${RUN_MODE}"
+
+      - name: Upload preview artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-preview-${{ github.run_id }}
+          path: output/
+          retention-days: 14
+
+      - name: Commit updated weekly history
+        run: |
+          if [ -n "$(git status --porcelain data/history.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/history.json
+            git commit -m "chore(history): record weekly digest edition"
+            git push
+          fi

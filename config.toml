@@ -1,0 +1,206 @@
+# AI 资讯选题推荐系统配置文件（双轨制：平日爆品雷达 + 周一深度复盘）
+# 修改阈值或词典后，可直接运行 `python -m daily_topics radar --mode preview` 在浏览器预览校准效果。
+
+[api]
+base_url = "https://aihot.news"
+timeout_seconds = 15
+max_requests_per_run = 25
+max_story_fetches = 5
+max_7d_pages = 2
+cache_path = ".cache/etag_cache.json"
+
+[delivery]
+# 安全阀：默认关闭真实推群，必须同时通过 `--mode push` 且配置环境变量 FEISHU_WEBHOOK_URL 才会发送
+push_enabled = false
+timezone = "Asia/Shanghai"
+output_dir = "output"
+history_path = "data/history.json"
+feishu_max_bytes = 26000
+
+[local_board]
+# 本地自动化看板输出目录（可改为任意绝对路径，如 "C:/Users/<YourName>/Desktop/AI选题看板"）
+export_dir = "boards"
+# 是否同步维护 UTF-8 BOM CSV（列名 100% 对齐飞书《选题管理》方案 C，可直接一键导入飞书新子表）
+export_csv = true
+# 是否自动维护总入口导航看板 index.html（浏览器收藏即可随时查阅往期全部爆品与周报）
+build_index = true
+# 平日爆品雷达 0 条达标时严格静默：不生成看板文件、不写 CSV、不打扰目录
+silent_when_no_breakout = true
+
+[feishu_bitable]
+# 飞书多维表格（方案 C 独立子表）列名映射（凭据仅从环境变量或本地 .env 读取，绝不写入本文件）
+topic_field = "主题/热点"
+date_field = "填表日期"
+category_field = "内容分类"
+format_field = "内容形式"
+reference_field = "参考资料"
+remark_field = "备注"
+attachment_field = "预览报告"
+# 同步上传至「预览报告」附件列的格式：html（浏览器完整精美看板）+ md（飞书内免下载直接预览）
+upload_formats = ["html", "md"]
+# 写入时优先填入表内最靠前的空白行（如新建表自带的空占位行），空行用完后再自动追加到表尾
+reuse_empty_rows = true
+
+[radar]
+# === 通道 A：多信源破圈事件（来自 hot-topics + stories） ===
+# 参考三档（可在预览页观察分差后随时微调）：
+#   严格档: min_event_sources = 4, min_event_participants = 18, min_event_score = 88.0
+#   均衡档(默认): min_event_sources = 3, min_event_participants = 14, min_event_score = 82.0
+#   灵敏档: min_event_sources = 3, min_event_participants = 10, min_event_score = 74.0
+min_event_sources = 3
+min_event_participants = 14
+min_event_score = 82.0
+
+# === 通道 B：单源重磅核弹（来自 24h selected，已自动过滤被通道 A 覆盖的同事件条目） ===
+# 参考三档：
+#   严格档: min_item_raw_score = 88, min_item_media_score = 96.0
+#   均衡档(默认): min_item_raw_score = 84, min_item_media_score = 92.0
+#   灵敏档: min_item_raw_score = 80, min_item_media_score = 86.0
+min_item_raw_score = 84.0
+min_item_media_score = 92.0
+
+# 纯论文(paper)与纯实操技巧(tip)对大众媒体偏硬核，默认不触发单源爆品预警；
+# 仅当原生 score >= exempt_paper_raw_score 时破格放行
+restricted_categories = ["paper", "tip"]
+exempt_paper_raw_score = 90.0
+
+max_alerts_per_run = 3
+candidate_preview_limit = 8
+
+[weekly]
+gem_picks_limit = 6
+trend_packs_limit = 3
+trend_min_items = 3
+trend_min_days = 2
+trend_min_score = 68.0
+trend_items_per_pack = 4
+# 周报遗珠也适当控制纯论文占比，最多入选条数
+max_paper_in_gems = 1
+
+[dedup]
+item_cooldown_days = 14
+story_cooldown_days = 7
+story_surge_delta = 3
+history_retention_days = 35
+title_similarity_threshold = 0.52
+
+[scoring]
+max_entity_bonus = 10.0
+max_angle_bonus = 8.0
+freshness_hours = 12
+freshness_bonus = 2.0
+paper_high_score_exempt = 90.0
+paper_exempt_weight = 1.02
+
+[scoring.category_weights]
+ai-products = 1.12
+industry = 1.10
+ai-models = 1.08
+opinion = 1.04
+tip = 0.88
+paper = 0.78
+
+# 破圈实体加权词典（大众泛科技媒体高关注度大厂/产品/人物）
+[scoring.entities]
+"OpenAI" = 5.0
+"ChatGPT" = 5.0
+"GPT" = 4.0
+"Altman" = 4.5
+"Anthropic" = 5.0
+"Claude" = 5.0
+"Google" = 4.5
+"Gemini" = 4.5
+"DeepSeek" = 5.0
+"马斯克" = 5.0
+"xAI" = 4.0
+"Grok" = 4.0
+"Meta" = 4.0
+"Llama" = 3.5
+"苹果" = 4.5
+"Apple" = 4.5
+"英伟达" = 4.5
+"Nvidia" = 4.5
+"NVIDIA" = 4.5
+"微软" = 3.5
+"Microsoft" = 3.5
+"字节" = 4.5
+"豆包" = 4.5
+"阿里" = 4.0
+"千问" = 4.5
+"Qwen" = 4.0
+"Kimi" = 4.5
+"月之暗面" = 4.5
+"智谱" = 4.0
+"MiniMax" = 4.0
+"Cursor" = 4.0
+"Sora" = 4.5
+"LeCun" = 3.5
+
+# 高传播角度词加权词典（自带流量、争议、安全或实用钩子）
+[scoring.angle_keywords]
+"发布" = 2.5
+"上线" = 2.0
+"开源" = 3.5
+"免费" = 4.0
+"降价" = 3.5
+"价格" = 2.5
+"监管" = 3.5
+"法案" = 3.5
+"出口管制" = 4.0
+"芯片" = 3.0
+"封杀" = 4.0
+"起诉" = 4.0
+"抵制" = 4.5
+"反对" = 3.0
+"争议" = 3.5
+"漏洞" = 4.5
+"RCE" = 4.5
+"木马" = 5.0
+"恶意" = 4.0
+"攻击" = 3.5
+"失控" = 4.5
+"裁员" = 4.5
+"翻车" = 4.0
+"视频" = 2.5
+"语音" = 2.5
+"全双工" = 3.0
+"机器人" = 3.5
+"具身" = 3.0
+"智能体" = 2.5
+"Agent" = 2.5
+
+# === 7 天暗涌专题素材包聚合主题 ===
+[[trends.themes]]
+id = "flagship-models"
+name = "模型军备竞赛与开源格局"
+description = "一周内新旗舰模型发布、能力跃迁、降价或开源权重博弈"
+keywords = ["发布", "旗舰", "开源", "权重", "Claude", "GPT", "Gemini", "DeepSeek", "Kimi", "Qwen", "Muse", "Llama"]
+categories = ["ai-models"]
+
+[[trends.themes]]
+id = "agent-coding"
+name = "AI 智能体与编程生态演进"
+description = "Agent 自主工作流、AI IDE、Skills 生态及编程开发方式变革"
+keywords = ["Agent", "智能体", "Cursor", "Codex", "Claude Code", "编程", "IDE", "MCP", "skills", "工作流"]
+categories = ["ai-products", "tip"]
+
+[[trends.themes]]
+id = "safety-policy"
+name = "AI 安全攻防、漏洞与监管博弈"
+description = "供应链投毒、零点击漏洞、模型失准通报、联邦监管与芯片出口管制"
+keywords = ["监管", "法案", "出口管制", "起诉", "安全", "漏洞", "木马", "恶意", "RCE", "攻击", "审计", "失准", "限制", "抵制"]
+categories = ["industry", "opinion"]
+
+[[trends.themes]]
+id = "multimodal-av"
+name = "音视频多模态与交互新体验"
+description = "实时语音对话、全双工视频、AI 声音/音乐/视频生成及桌面操控"
+keywords = ["视频", "语音", "声音", "音频", "多模态", "全双工", "图像", "Sora", "Veo", "Viggle", "Skydive"]
+categories = ["ai-products", "ai-models"]
+
+[[trends.themes]]
+id = "hardware-embodied"
+name = "算力芯片、端侧与具身智能"
+description = "GPU 算力供需、芯片禁令、消费级本地部署与机器人硬件进展"
+keywords = ["芯片", "GPU", "英伟达", "Nvidia", "NVIDIA", "机器人", "具身", "端侧", "本地运行", "算力", "数据中心"]
+categories = ["industry", "ai-models"]

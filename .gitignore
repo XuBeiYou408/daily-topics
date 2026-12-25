@@ -1,0 +1,29 @@
+# Preview outputs, local boards & HTTP ETag cache
+output/
+boards/
+logs/
+.cache/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Virtual environments & local secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
